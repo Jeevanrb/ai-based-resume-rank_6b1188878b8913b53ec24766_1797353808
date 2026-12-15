@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@layer base {
+  :root,
+  [data-theme="dark"] {
+    --bg-base: #0d0d0d;
+    --bg-surface: rgba(18, 18, 18, 0.9);
+    --text-primary: #f2eade;
+    --accent-primary: #a78444;
+    --scroll-thumb: rgba(167, 132, 68, 0.38);
+  }
+
+  [data-theme="peach"] {
+    --bg-base: #fdf6f0;
+    --bg-surface: rgba(255, 250, 245, 0.88);
+    --text-primary: #231712;
+    --accent-primary: #d97757;
+    --scroll-thumb: rgba(217, 119, 87, 0.42);
+  }
+
+  body {
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    overflow-x: hidden;
+    transition: background-color 0.35s ease, color 0.35s ease;
+  }
+}
+
+.perspective-1400 { perspective: 1400px; }
+.preserve-3d { transform-style: preserve-3d; }
+.translate-z-12 { transform: translateZ(14px); }
+.translate-z-24 { transform: translateZ(28px); }
+
+.frosted-glass-dark {
+  background: linear-gradient(135deg, rgba(242, 234, 222, 0.08) 0%, rgba(167, 132, 68, 0.06) 48%, rgba(13, 13, 13, 0.75) 100%);
+  backdrop-filter: blur(26px) saturate(140%);
+  box-shadow: 0 32px 80px -16px rgba(0, 0, 0, 0.9), inset 0 0 0 1px rgba(167, 132, 68, 0.28);
+}
+
+.frosted-glass-peach {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.82) 0%, rgba(253, 232, 215, 0.68) 52%, rgba(250, 221, 200, 0.76) 100%);
+  backdrop-filter: blur(26px) saturate(150%);
+  box-shadow: 0 28px 70px -18px rgba(186, 98, 66, 0.22), inset 0 0 0 1px rgba(217, 119, 87, 0.3);
+}
