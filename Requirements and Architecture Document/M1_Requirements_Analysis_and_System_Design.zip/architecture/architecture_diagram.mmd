@@ -1,0 +1,11 @@
+flowchart LR
+    Client[React + Vite SPA\nS3 Static Website] -->|HTTPS REST + JWT| APIGW[Amazon API Gateway\n/Prod]
+    APIGW -->|/auth/*| AuthFn[AuthFunction\nPython 3.13]
+    APIGW -->|/resumes/upload-url| ParseFn[ResumeParserFunction\nPython 3.13]
+    APIGW -->|/resumes/analyze, /chat, /history| RankFn[AiRankerFunction\nPython 3.13]
+    Client -->|Pre-Signed PUT| S3Uploads[(Amazon S3\nUploads Bucket)]
+    S3Uploads -->|ObjectCreated Event| ParseFn
+    AuthFn <--> UsersDB[(DynamoDB\nUsersTable)]
+    ParseFn --> CandDB[(DynamoDB\nCandidatesTable)]
+    RankFn <--> CandDB
+    RankFn <--> HistDB[(DynamoDB\nHistoryTable)]
