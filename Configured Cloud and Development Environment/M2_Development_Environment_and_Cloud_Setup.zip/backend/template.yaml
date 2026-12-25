@@ -1,0 +1,170 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AI-Based Resume Ranking and Candidate Filtering Platform
+
+Globals:
+  Function:
+    Runtime: python3.13
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        USERS_TABLE: !Ref UsersTable
+        CANDIDATES_TABLE: !Ref CandidatesTable
+        HISTORY_TABLE: !Ref HistoryTable
+        RESUMES_BUCKET: !Ref ResumesBucket
+        JWT_SECRET: !Ref JwtSecretParam
+        JWT_ALGORITHM: HS256
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,DELETE,OPTIONS'"
+      AllowHeaders: "'Content-Type,Authorization,X-Auth-Token'"
+      AllowOrigin: "'*'"
+
+Parameters:
+  JwtSecretParam:
+    Type: String
+    NoEcho: true
+    Default: resume-ranker-jwt-secret-key-2026
+
+Resources:
+  ResumesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "ai-resume-ranker-uploads-${AWS::AccountId}"
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [GET, PUT, POST, HEAD]
+            AllowedOrigins: ['*']
+
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Users"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userEmail
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userEmail
+          KeyType: HASH
+
+  CandidatesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Candidates"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: sessionId
+          AttributeType: S
+        - AttributeName: candidateId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: sessionId
+          KeyType: HASH
+        - AttributeName: candidateId
+          KeyType: RANGE
+
+  HistoryTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-History"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userEmail
+          AttributeType: S
+        - AttributeName: sessionId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userEmail
+          KeyType: HASH
+        - AttributeName: sessionId
+          KeyType: RANGE
+
+  AuthFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/auth/
+      Handler: handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsersTable
+      Events:
+        RegisterApi:
+          Type: Api
+          Properties:
+            Path: /auth/register
+            Method: post
+        LoginApi:
+          Type: Api
+          Properties:
+            Path: /auth/login
+            Method: post
+
+  ResumeParserFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/resume_parser/
+      Handler: handler.lambda_handler
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Sub "ai-resume-ranker-uploads-${AWS::AccountId}"
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CandidatesTable
+      Events:
+        UploadUrlApi:
+          Type: Api
+          Properties:
+            Path: /resumes/upload-url
+            Method: post
+        S3UploadTrigger:
+          Type: S3
+          Properties:
+            Bucket: !Ref ResumesBucket
+            Events: s3:ObjectCreated:*
+
+  AiRankerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambdas/ai_ranker/
+      Handler: handler.lambda_handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CandidatesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref HistoryTable
+      Events:
+        AnalyzeApi:
+          Type: Api
+          Properties:
+            Path: /resumes/analyze
+            Method: post
+        HistoryApi:
+          Type: Api
+          Properties:
+            Path: /resumes/history
+            Method: get
+        DeleteSessionApi:
+          Type: Api
+          Properties:
+            Path: /resumes/history/{sessionId}
+            Method: delete
+        DeleteCandidateApi:
+          Type: Api
+          Properties:
+            Path: /resumes/candidate/{sessionId}/{candidateId}
+            Method: delete
+        ChatApi:
+          Type: Api
+          Properties:
+            Path: /resumes/chat
+            Method: post
+
+Outputs:
+  ApiBaseUrl:
+    Description: API Gateway Base URL
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
+  ResumesBucketName:
+    Description: S3 Bucket for Resume Uploads
+    Value: !Ref ResumesBucket
